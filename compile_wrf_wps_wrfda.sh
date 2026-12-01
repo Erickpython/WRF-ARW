@@ -149,6 +149,12 @@ fi
 ./compile all_wrfvar 2>&1 | tee  "$LOG_DIR/wrfda_compile.log"
 
 echo ""
+echo "Downloafing CRTM-V2.3.0 Coefficients"
+wget https://www2.mmm.ucar.edu/wrf/users/wrfda/download/crtm_coeffs_2.3.0.tar.gz
+tar xzvf crtm_coeffs_2.3.0.tar.gz 
+rm -rf crtm_coeffs_2.3.0.tar.gz
+mv crtm_coeffs_2.3.0 "$WRFDA_DIR"/var/
+
 echo "--- Verifying WRFDA executables ---"
 ls -l "$WRFDA_DIR"/var/build/*exe "$WRFDA_DIR"/var/obsproc/src/obsproc.exe
 
