@@ -79,6 +79,10 @@ fi
 ./compile em_real 2>&1 | tee "$LOG_DIR/wrf_compile.log"
 
 echo ""
+echo "Downlaoding Monthly Aerosol file QNWFA_QNIFA_SIGMA_MONTHLY.dat"
+wget http://www2.mmm.ucar.edu/wrf/src/wps_files/QNWFA_QNIFA_SIGMA_MONTHLY.dat.bz2
+bunzip2 QNWFA_QNIFA_SIGMA_MONTHLY.dat.bz2
+
 echo "--- Verifying WRF executables in $WRF_DIR/main/*.exe ---"
 ls -ls "$WRF_DIR"/main/*.exe
 for exe in wrf.exe real.exe ndown.exe tc.exe; do
