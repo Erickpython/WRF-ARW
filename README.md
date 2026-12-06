@@ -1,180 +1,115 @@
-# Automated WRF, WPS, and WRFDA Build Suite (`WRF-ARW`)
+# Automated WRF-ARW, WPS, WRFDA & MPAS-Atmosphere Build Suite (Version 2.0.0)
 
-```markdown
+This toolkit automates downloading dependencies, fetching model source code and static geographical datasets, and compiling atmospheric modeling software on Linux using the **GNU (`gcc` / `g++` / `gfortran`)** compiler suite[cite: 22].
 
-This repository provides automated shell scripts to download, configure, compile, and verify the **Weather Research and Forecasting (WRF-ARW)** model, the **WRF Preprocessing System (WPS)**, and **WRF Data Assimilation (WRFDA)** on Linux using the **GNU (`gcc` / `g++` / `gfortran`)** compiler suite.
+Version 2.0.0 expands the original WRF-only workflow into a multi-model build system supporting **WRF + WPS + WRFDA**, **MPAS-Atmosphere**, or **both together**.
 
-These scripts are designed for **GNU/gfortran** compilers and have been tested with GCC versions **v11.4.0**, **v11.5.0**, and **v15.2.0** (including GCC 15 compatibility handling for legacy code such as `jasper-1.900.1` and `WRFDA`).
+> **Scope Note for MPAS-Atmosphere:** This suite compiles **only** the `init_atmosphere` (`init_atmosphere_model`) and `atmosphere` (`atmosphere_model`) cores. **MPAS-JEDI** (data assimilation) is **not** included in this release.
+---
+
+## What Changed in Version 2.0.0
+
+* **Unified dependency builder (`build_dependencies.sh`):** Replaces `build_wrfdependencies.sh`, checks what is already installed before building, and adds **Parallel-NetCDF (`1.15.0`)** and **ParallelIO (`pio2_6_9`)** alongside the shared base libraries (`zlib`, `HDF5`, `NetCDF-C`, `NetCDF-Fortran`, `MPICH`) and WRF GRIB2 libraries (`libpng`, `JasPer`).
+* **Interactive & path-based `master.sh` workflow:** Prompts you to choose **`1`**, **`2`**, or **`3`**, and lets you pass a target folder path (such as `./master.sh WRF-MODEL` or `./master.sh MPAS`) or build directly in the current directory (`./master.sh`).
+* **Dedicated MPAS scripts (`get_mpas_sources.sh` & `compile_mpas.sh`):** Clones `MPAS-Model`, downloads and extracts the MPAS static dataset (`mpas_static.tar.bz2`), and compiles `init_atmosphere_model` and `atmosphere_model`.
+* **Unified `.modelmodules` environment file:** Replaces `.wrfmodules` with `.modelmodules` so you can load the right library paths in any terminal session or append them to `~/.bashrc`.
 
 ---
 
-## Quick Start
+## Step-by-Step Usage Guide
 
-1. **Clone the repository and enter the directory:**
-   ```bash
-   git clone https://github.com/Erickpython/WRF-ARW.git
-   cd WRF-ARW
+### 1. Get the Scripts and Make Them Executable
 
-```
-
-Right after cloning, the directory contains only the shell scripts (`master.sh`, `build_wrfdependencies.sh`, `get_wrf_sources.sh`, `compile_wrf_wps_wrfda.sh`) and `README.md`.
-
-2. **Run `master.sh`:**
-You can run it directly with `bash`:
 ```bash
-bash master.sh
-
-```
-
-
-Or make the scripts executable first and run `./master.sh`:
-```bash
+git clone https://github.com/Erickpython/WRF-ARW.git
+cd WRF-ARW
 chmod +x *.sh
+```
+
+### 2. Run `master.sh` (Recommended: Pass Your Build Folder Path)
+
+We recommend passing the folder path where you want the model and libraries built so your repository stays tidy:
+
+```bash
+# Build inside a dedicated WRF folder
+./master.sh WRF-MODEL
+
+# Build inside a dedicated MPAS folder
+./master.sh MPAS
+
+# Or build directly in the current directory
 ./master.sh
-
 ```
 
+### 3. Pick What You Want to Compile (`1`, `2`, or `3`)
 
+When `master.sh` runs, choose one of the three options:
 
-### Installing in Another Location
+* **`1` — WRF stack:** Builds required libraries, fetches **WRF**, **WPS**, **WRFDA**, and **`WPS_GEOG`**, and compiles WRF, WPS, and WRFDA.
+* **`2` — MPAS stack:** Builds required libraries (including `PnetCDF` and `PIO`), fetches **MPAS-Model** and **MPAS static data**, and compiles the MPAS cores.
+* **`3` — Everything (WRF + WPS + WRFDA + MPAS):** Builds all dependencies and compiles both the WRF/WPS/WRFDA stack and the MPAS stack.
 
-If you want to build WRF, WPS, and WRFDA in a different directory (for example, `~/Build_Wrf` or a scratch/storage partition), copy the scripts there and run `master.sh` from that folder:
-
-```bash
-mkdir -p ~/Build_Wrf
-cp *.sh ~/Build_Wrf/
-cd ~/Build_Wrf
-./master.sh
-
-```
-
-*(Alternatively, if you already have `master.sh` in `WRF-ARW`, you can pass a target directory argument such as `./master.sh /path/to/target_dir`.)*
+*(Tip: If you install MPAS first and later run `master.sh` to add WRF—or vice versa—`build_dependencies.sh` skips libraries that are already built and only installs what is missing.)*
 
 ---
 
-## Directory Structure (Before & After Build)
+## Additional Tools & Meshes Needed for MPAS Workflows
 
-### Fresh Clone
+Compiling `init_atmosphere_model` and `atmosphere_model` gives you the core MPAS executables, and for full pre-processing, regional/mesh workflows, and post-processing you will typically also use:
 
-```text
-WRF-ARW/
-├── README.md
-├── build_wrfdependencies.sh
-├── compile_wrf_wps_wrfda.sh
-├── get_wrf_sources.sh
-└── master.sh
-
-```
-
-### After Running `master.sh`
-
-Everything—compiled libraries, model source trees, static geography data, `.wrfmodules`, and logs—is placed inside the build directory:
-
-```text
-WRF-ARW/
-├── README.md
-├── build_wrfdependencies.sh
-├── compile_wrf_wps_wrfda.sh
-├── get_wrf_sources.sh
-├── master.sh
-├── .wrfmodules
-├── wrf_dependencies/
-├── WRF/
-├── WPS/
-├── WRFDA/
-├── WPS_GEOG/
-├── wrf_setup_YYYYMMDD_HHMMSS.log
-└── compile_logs_YYYYMMDD_HHMMSS/
-
-```
+* **MPAS Meshes:** Download global, variable-resolution, or regional mesh files from https://www2.mmm.ucar.edu/projects/mpas/site/downloads/meshes.htm.
+* **MPAS-Tools:** Mesh conversion, graph partitioning, and related utilities are available at https://github.com/MPAS-Dev/MPAS-Tools.
+* **Other Helpful Tools:** Depending on your workflow, you may also use **METIS** (`gpmetis` for mesh partitioning in parallel/limited-area runs), external meteorological forcing datasets (such as GFS/GDAS or ERA5/IFS), and NetCDF/Python visualization tools (`ncdump`, `ncview`, `Matplotlib`, `Cartopy`, `UXarray`).
 
 ---
 
-## What Gets Built & Downloaded
+## Setting Up Your Environment (`.modelmodules` and `~/.bashrc`)
 
-### 1. Core Dependencies (`build_wrfdependencies.sh`)
+After building, your build folder contains a `.modelmodules` file with the environment exports needed to run your compiled models.
 
-Compiled and installed into `wrf_dependencies/` (with `grib2`, `netcdf`, and `mpich` prefixes):
-
-* **zlib:** `1.3.2`
-* **HDF5:** `1.14.5`
-* **netCDF-C:** `4.10.0`
-* **netCDF-Fortran:** `4.6.2`
-* **MPICH:** `5.0.0`
-* **libpng:** `1.6.56`
-* **JasPer:** `1.900.1`
-
-### 2. Model Sources & Static Geography (`get_wrf_sources.sh`)
-
-* **WRF (`v4.8.1`):** Cloned from `https://github.com/wrf-model/WRF.git` (`release-v4.8.1` with submodules) into `WRF/`.
-* **WPS (`v4.7.0`):** Cloned from `https://github.com/wrf-model/WPS.git` into `WPS/`.
-* **WRFDA:** Cloned from `https://github.com/wrf-model/WRF.git` (`release-v4.8.1` with submodules) into `WRFDA/`.
-* **Important Note on 3DVAR vs. 4DVAR:** This build setup is specifically for **3DVAR** data assimilation (`all_wrfvar`) and **cannot** be used to run **4DVAR**—only **3DVAR**.
-
-
-* **WPS Static Geographical Data (`WPS_GEOG/`):** Downloads and extracts the **high-resolution mandatory** static geography dataset (`geog_high_res_mandatory.tar.gz`) into `WPS_GEOG/` for domain creation with `geogrid.exe`.
-
----
-
-## Setting Up Your Environment (`.wrfmodules` and `~/.bashrc`)
-
-`build_wrfdependencies.sh` generates a `.wrfmodules` file containing the environment variables (`DIR`, `NETCDF`, `MPICH`, `LD_LIBRARY_PATH`, `PATH`, `JASPERLIB`, `JASPERINC`) required to run the compiled tools.
-
-Whenever you open a new shell to run WPS, WRF, or WRFDA, load the environment using either method below:
-
-### Option A: Source `.wrfmodules` When Needed
+### Load for the Current Shell Session
 
 ```bash
-source .wrfmodules
-
+source /path/to/your/build_folder/.modelmodules
 ```
 
-### Option B: Persist in `~/.bashrc` (Recommended for Frequent Use)
+### Add Permanently to `~/.bashrc`
 
-Open `.wrfmodules`, copy or append its contents into `~/.bashrc`, and reload `~/.bashrc`:
+You can copy or append the contents of `.modelmodules` into your `~/.bashrc` file so your environment loads automatically whenever you open a new terminal:
 
 ```bash
-cat .wrfmodules >> ~/.bashrc
+cat /path/to/your/build_folder/.modelmodules >> ~/.bashrc
 source ~/.bashrc
-
 ```
 
 ---
 
-## Expected Build Completion & Verification Output
+## Project File Overview
 
-When `compile_wrf_wps_wrfda.sh` (invoked by `master.sh`) finishes compiling and verifying **WRF** (`em_real`), **WPS**, and **WRFDA** (`all_wrfvar`), you will see verification output ending with:
-
-```text
-WRFDA var/build non-empty *.exe count : 43 (expected 43)
-WRFDA var/da symlink *.exe count      : 43 (expected 43)
-
-============================================================
- All builds (WRF, WPS, WRFDA) completed and verified!
- Logs saved under: /home/ubuntu/Build_Wrf/compile_logs_20261127_163411
-============================================================
-
-```
+| File | Role in Version 2 |
+| :--- | :--- |
+| `master.sh` | Main entry point; handles target directory setup, interactive `1` / `2` / `3` selection, and orchestration |
+| `build_dependencies.sh` | Checks existing libraries and builds `zlib`, `HDF5`, `NetCDF-C`, `NetCDF-Fortran`, `MPICH`, plus `PnetCDF`/`PIO` (MPAS) and `libpng`/`JasPer` (WRF), then writes `.modelmodules` |
+| `get_wrf_sources.sh` | Clones `WRF`, `WPS`, and `WRFDA`, and downloads/extracts `WPS_GEOG` |
+| `compile_wrf_wps_wrfda.sh` | Configures and compiles `WRF` (`em_real`), `WPS`, and `WRFDA` (`all_wrfvar`), and fetches aerosol/CRTM files |
+| `get_mpas_sources.sh` | Clones `MPAS-Model` and downloads/extracts `mpas_static.tar.bz2` into `mpas_static/` |
+| `compile_mpas.sh` | Sources `.modelmodules` and compiles `init_atmosphere_model` and `atmosphere_model` |
+| `.modelmodules` | Generated environment file containing `export` paths for `LD_LIBRARY_PATH`, `PATH`, and library variables |
 
 ---
 
-## Managing Build & Setup Log Files
+## Helpful Tips
 
-Once you have confirmed that everything compiled and passed verification cleanly, you can either **keep** the log files (`wrf_setup_*.log` and `compile_logs_*`) for future reference or **delete** them to free up disk space:
-
-```bash
-# Optional: remove setup and compilation logs after confirming success
-rm -rf wrf_setup_*.log compile_logs_*
-
-```
+* **Building `PIO` requires `cmake` and `m4`:** If either tool is missing on your system when building MPAS dependencies, the script prints the install command for your OS and stops. Install `cmake` and `m4`, then run `master.sh` again—already-built libraries will be skipped and the build will resume from where it left off.
+* **WRFDA compilation uses 1 CPU job (`-j 1`):** `compile_wrf_wps_wrfda.sh` runs `all_wrfvar` with a single job so Fortran `.mod` files finish generating before dependent files compile.
+* **Log files:** Setup and compile logs (`*.log` and `compile_logs_*`) are saved in your target directory for troubleshooting and can be deleted once your build succeeds.
 
 ---
 
-## References & Acknowledgments
+## References & Links
 
-These scripts were built with guidance from official NCAR/MMM documentation:
-
-* **WRF & WPS Compilation Tutorial:** [https://www2.mmm.ucar.edu/wrf/OnLineTutorial/compilation_tutorial.php](https://www2.mmm.ucar.edu/wrf/OnLineTutorial/compilation_tutorial.php)
-* **WRFDA Data Assimilation User's Guide:** [https://www2.mmm.ucar.edu/wrf/users/docs/user_guide_v4/v4.4/users_guide_chap6.html#_Introduction_2](https://www2.mmm.ucar.edu/wrf/users/docs/user_guide_v4/v4.4/users_guide_chap6.html#_Introduction_2)
-
-```
+* **WRF & WPS Compilation Tutorial:** [https://www2.mmm.ucar.edu/wrf/OnLineTutorial/compilation_tutorial.php]
+* **WRFDA Data Assimilation User's Guide:** [https://www2.mmm.ucar.edu/wrf/users/docs/user_guide_v4/v4.4/users_guide_chap6.html#_Introduction_2]
+* **MPAS-Atmosphere Repository:** [https://github.com/MPAS-Dev/MPAS-Model]
+* **MPAS Meshes Download Page:** [https://www2.mmm.ucar.edu/projects/mpas/site/downloads/meshes.html]
+* **MPAS-Tools Repository:** [https://github.com/MPAS-Dev/MPAS-Tools]
