@@ -6,7 +6,7 @@ set -euo pipefail
 BASE_DIR="${1:-$PWD}"
 BASE_DIR="$(cd "$BASE_DIR" && pwd)"
 
-MODULES_FILE="${2:-$BASE_DIR/.wrfmodules}"
+MODULES_FILE="${2:-$BASE_DIR/.modelmodules}"
 WRF_DIR="$BASE_DIR/WRF"
 WPS_DIR="$BASE_DIR/WPS"
 WRFDA_DIR="$BASE_DIR/WRFDA"
@@ -33,7 +33,7 @@ require_non_empty_file() {
 }
 
 if [ ! -f "$MODULES_FILE" ]; then
-    echo "ERROR: .wrfmodules file not found at: $MODULES_FILE" >&2
+    echo "ERROR: .modelmodules file not found at: $MODULES_FILE" >&2
     exit 1
 fi
 
@@ -150,7 +150,11 @@ if [ "$GCC_MAJOR" = "15" ]; then
     sed -i 's|^\(CFLAGS_LOCAL[[:space:]]*=.*\)$|\1 -std=gnu17|' configure.wrf
 fi
 
-./compile all_wrfvar 2>&1 | tee  "$LOG_DIR/wrfda_compile.log"
+# Compile WRFDA with 1 task to avoid parallel Fortran .mod race conditions
+(
+    export J="-j 1"
+    ./compile all_wrfvar
+) 2>&1 | tee "$LOG_DIR/wrfda_compile.log"
 
 echo ""
 echo "Downloafing CRTM-V2.3.0 Coefficients"
