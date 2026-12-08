@@ -14,7 +14,14 @@ else
     echo "MPAS-Model already exists, skipping clone."
 fi
 
-# 2. Download, extract, and place MPAS static dataset in $TARGET_DIR/mpas_static
+# 2. Clone WPS for standalone ungrib.exe (GRIB2 preprocessing for MPAS)
+if [ ! -d "WPS/.git" ]; then
+    git clone https://github.com/wrf-model/WPS.git
+else
+    echo "WPS already exists, skipping clone."
+fi
+
+# 3. Download, extract, and place MPAS static dataset in $TARGET_DIR/mpas_static
 STATIC_DIR="$TARGET_DIR/mpas_static"
 STATIC_URL="${MPAS_STATIC_URL:-https://www2.mmm.ucar.edu/projects/mpas/mpas_static.tar.bz2}"
 STATIC_ARCHIVE="$(basename "$STATIC_URL")"

@@ -309,23 +309,22 @@ install_hdf5
 install_netcdf_c
 install_netcdf_fortran
 install_mpich
-
+# GRIB2 libraries (libpng + JasPer) are needed by WPS (both full WPS for WRF and standalone ungrib for MPAS)
+install_libpng
+install_jasper
 # Stack-specific dependencies
 if [ "$STACK" = "mpas" ] || [ "$STACK" = "both" ]; then
     install_pnetcdf
     install_pio
 fi
 
-if [ "$STACK" = "wrf" ] || [ "$STACK" = "both" ]; then
-    install_libpng
-    install_jasper
-fi
 
 # putting to .modules file which we will source
 cat << EOF > "$MODULE_FILE"
 export DIR="$DIR"
 export NETCDF="\$DIR/netcdf"
 export MPICH="\$DIR/mpich"
+
 EOF
 
 case "$STACK" in
@@ -343,9 +342,12 @@ EOF
         cat << EOF >> "$MODULE_FILE"
 export PNETCDF="\$DIR/pnetcdf"
 export PIO="\$DIR/pio"
+export GRIB2="\$DIR/grib2"
+export JASPERLIB="\$GRIB2/lib"
+export JASPERINC="\$GRIB2/include"
 
-export LD_LIBRARY_PATH="\$NETCDF/lib:\$MPICH/lib:\$PNETCDF/lib:\$PIO/lib:\${LD_LIBRARY_PATH:-}"
-export PATH="\$NETCDF/bin:\$MPICH/bin:\$PNETCDF/bin:\$PIO/bin:\${PATH}"
+export LD_LIBRARY_PATH="\$NETCDF/lib:\$MPICH/lib:\$PNETCDF/lib:\$PIO/lib:\$GRIB2/lib:\${LD_LIBRARY_PATH:-}"
+export PATH="\$NETCDF/bin:\$MPICH/bin:\$PNETCDF/bin:\$PIO/bin:\$GRIB2/bin:\${PATH}"
 EOF
         ;;
     both)
