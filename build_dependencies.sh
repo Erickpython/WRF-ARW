@@ -1,11 +1,10 @@
-#!/usr/bin/sh
+#!/usr/bin/env bash
 # GNU Compilation of WRF and MPAS-Atmosphere dependencies 
 # For gcc,g++,gfortran,cpp Version: 11.5.0: gcc --version 
 # gcc (Ubuntu 11.5.0-11ubuntu2) 11.5.0
 # Copyright (C) 2021 Free Software Foundation, Inc.
 # This is free software; see the source for copying conditions.  There is NO
 # warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-#!/usr/bin/env bash
 set -euo pipefail
 
 STACK_RAW="${1:-both}"
@@ -283,17 +282,27 @@ install_jasper() {
     echo "[install] Building JasPer 1.900.1..."
     (
         cd "$DIR"
+        rm -rf jasper-1.900.1 jasper-1.900.1.tar.gz
         wget -q "https://www2.mmm.ucar.edu/wrf/OnLineTutorial/compile_tutorial/tar_files/jasper-1.900.1.tar.gz"
         tar xzvf jasper-1.900.1.tar.gz
         cd jasper-1.900.1
+        
+        # Ensure jas_eprintf prototype is visible on strict compilers (GCC 14+)
+        grep -q "jas_debug.h" src/libjasper/base/jas_getopt.c || \
+            sed -i '1i #include <jasper/jas_debug.h>' src/libjasper/base/jas_getopt.c
+            
         GCC_MAJOR="$(gcc -dumpversion | cut -d. -f1)"
-        if [ "$GCC_MAJOR" = "15" ]; then
-            CC="$MPICH/bin/mpicc" \
+        if [ "$GCC_MAJOR" -ge 14 ]; then
+            CC="gcc" \
             CFLAGS="-O2 -fcommon -std=gnu89 -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-pointer-types -Wno-error" \
             CPPFLAGS="-I$GRIB2/include" \
             LDFLAGS="-L$GRIB2/lib" \
             ./configure --prefix="$GRIB2"
         else
+            CC="gcc" \
+            CFLAGS="-O2 -fcommon" \
+            CPPFLAGS="-I$GRIB2/include" \
+            LDFLAGS="-L$GRIB2/lib" \
             ./configure --prefix="$GRIB2"
         fi
         make -j "$DEP_JOBS"
@@ -309,9 +318,11 @@ install_hdf5
 install_netcdf_c
 install_netcdf_fortran
 install_mpich
+
 # GRIB2 libraries (libpng + JasPer) are needed by WPS (both full WPS for WRF and standalone ungrib for MPAS)
 install_libpng
 install_jasper
+
 # Stack-specific dependencies
 if [ "$STACK" = "mpas" ] || [ "$STACK" = "both" ]; then
     install_pnetcdf
